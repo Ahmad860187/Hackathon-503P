@@ -24,19 +24,19 @@ flowchart TD
     I --> J["out/index.html<br/>out/trace.jsonl"]
 ```
 
-1. **Understand.** `extract_requirements()` splits the `focus` field into requirements and explicit checks ("check that four equally likely outcomes give two bits"). Each explicit check must come back as an executable test.
-2. **Generate (one call).** The model returns a `<spec>` JSON block and a `<compute>` block. The spec has a plan with a requirement-to-view coverage map, teaching text with LaTeX, symbols, typed controls, readouts, views, invariants, brief-derived tests and two guided explorations made of one-click steps, each with a boolean assertion. The model never writes HTML or CSS. Prompts are in `prompts.py`.
-3. **Numbers in prose come from the code.** The model writes `{{out.H}}` or `{{2:out.H}}` (exploration step 2) instead of typing a value, and the renderer fills in what `compute()` actually returns at that setting. This removes a common failure where the text and the interactive model disagree.
-4. **Validate, no LLM.** `validate()` runs `compute` in embedded V8 (`mini-racer`, with Node.js as a fallback) at the defaults, every exploration step, every test state, the edge values of every control (min, max, zeros, one-hot, resized vectors and matrices) and 24 seeded random states. It checks for exceptions and NaN, brief-derived tests, exploration claims (step 2 can compare with step 1 through `prev`, e.g. `prev.H < out.H`), invariants, that every control changes the output, view data shapes, that every `{{...}}` placeholder evaluates, that the LaTeX parses, and that the page loads nothing external.
-5. **Revise.** Low-value problems (display-only controls, malformed optional views, invariants that only hold conditionally) are fixed in Python. Real failures go back to the model with the failing checks, the values the code actually produced and only the relevant spec keys. A patch is accepted only if a severity-weighted error score (`badness()`) does not rise. If a correctness failure survives, an independent second draft is generated and the better of the two is kept, because repairs tend to stay anchored to a wrong formula. A check that still fails is shown on the page as failing, not hidden.
-6. **Review.** One short call shows the model its own prose next to a table of the outputs at the defaults and at every exploration step, with each placeholder annotated with the value it will render. It may only rewrite sentences that contradict the numbers, wrong causal explanations, overreaching paper attributions or undefined jargon. The patch is re-validated and rejected if anything gets worse.
-7. **Render.** Python escapes all prose, converts LaTeX to MathML (`latex2mathml`), drops section or equation numbers the brief does not state (a guard against invented citations), and injects the spec and code into `templates/page.html`. The template (vanilla JS and SVG) draws bars, line, heatmap, 2-D plane, graph, pipeline and table views, accessible sliders, toggles, selects and editable vectors and matrices, live intermediate values, live invariant marks and re-runnable built-in checks.
+1. First, `extract_requirements()` splits the `focus` field into requirements and explicit checks ("check that four equally likely outcomes give two bits"). Each explicit check must come back as an executable test.
+2. In one call, the model returns a `<spec>` JSON block and a `<compute>` block. The spec has a plan with a requirement-to-view coverage map, teaching text with LaTeX, symbols, typed controls, readouts, views, invariants, brief-derived tests and two guided explorations made of one-click steps, each with a boolean assertion. The model never writes HTML or CSS. Prompts are in `prompts.py`.
+3. Numbers in the prose come from the code. The model writes `{{out.H}}` or `{{2:out.H}}` (exploration step 2) instead of typing a value, and the renderer fills in what `compute()` actually returns at that setting. This removes a common failure where the text and the interactive model disagree.
+4. Without any LLM call, `validate()` runs `compute` in embedded V8 (`mini-racer`, with Node.js as a fallback) at the defaults, every exploration step, every test state, the edge values of every control (min, max, zeros, one-hot, resized vectors and matrices) and 24 seeded random states. It checks for exceptions and NaN, brief-derived tests, exploration claims (step 2 can compare with step 1 through `prev`, e.g. `prev.H < out.H`), invariants, that every control changes the output, view data shapes, that every `{{...}}` placeholder evaluates, that the LaTeX parses, and that the page loads nothing external.
+5. Low-value problems (display-only controls, malformed optional views, invariants that only hold conditionally) are fixed in Python. Real failures go back to the model with the failing checks, the values the code actually produced and only the relevant spec keys. A patch is accepted only if a severity-weighted error score (`badness()`) does not rise. If a correctness failure survives, an independent second draft is generated and the better of the two is kept, because repairs tend to stay anchored to a wrong formula. A check that still fails is shown on the page as failing, not hidden.
+6. A review call shows the model its own prose next to a table of the outputs at the defaults and at every exploration step, with each placeholder annotated with the value it will render. It may only rewrite sentences that contradict the numbers, wrong causal explanations, overreaching paper attributions or undefined jargon. The patch is re-validated and rejected if anything gets worse.
+7. To render, Python escapes all prose, converts LaTeX to MathML (`latex2mathml`), drops section or equation numbers the brief does not state (a guard against invented citations), and injects the spec and code into `templates/page.html`. The template (vanilla JS and SVG) draws bars, line, heatmap, 2-D plane, graph, pipeline and table views, accessible sliders, toggles, selects and editable vectors and matrices, live intermediate values, live invariant marks and re-runnable built-in checks.
 
-**Budget.** At most 6 requests, completion tokens capped at 30k minus a 300-token margin, and a 540 s internal deadline. Reasoning is disabled and requests ask OpenRouter for `provider.sort = "throughput"`. If the API reports no usage, tokens are estimated conservatively so the cap is never under-counted.
+Each run is capped at 6 requests, 30k completion tokens minus a 300-token margin, and a 540 s internal deadline. Reasoning is disabled and requests ask OpenRouter for `provider.sort = "throughput"`. If the API reports no usage, tokens are estimated conservatively so the cap is never under-counted.
 
-**Trace.** `out/trace.jsonl` has one JSON event per line (`t`, `stage`, `action`, `result`). LLM calls log prompt, completion and reasoning tokens, elapsed time, the OpenRouter generation ID and provider. The plan, every check result, deterministic fixes, accepted and rejected repairs, regeneration decisions, filled numbers and a final summary are logged too. The API key is redacted and hidden reasoning is never logged.
+The run log, `out/trace.jsonl`, has one JSON event per line (`t`, `stage`, `action`, `result`). LLM calls log prompt, completion and reasoning tokens, elapsed time, the OpenRouter generation ID and provider. The plan, every check result, deterministic fixes, accepted and rejected repairs, regeneration decisions, filled numbers and a final summary are logged too. The API key is redacted and hidden reasoning is never logged.
 
-## Results
+## One run, step by step
 
 From the committed example run (`examples/attention_out/trace.jsonl`, model `deepseek/deepseek-v4.1-flash`):
 
@@ -44,9 +44,9 @@ From the committed example run (`examples/attention_out/trace.jsonl`, model `dee
 - One targeted repair changed the views and explorations and brought the errors to 0. The review pass then corrected the exploration prose against the computed values, and 3 numbers in the text were filled from `compute()`.
 - Total: 3 requests, 7,351 prompt and 5,451 completion tokens (12,802 total), 19.8 s, 0 unresolved errors.
 
-During development I ran the 16 briefs in `tests/cases/` and the two public examples repeatedly. On the public examples a typical run used 2 to 3 calls, 10k to 14k tokens and 15 to 25 s; hard cases that needed a fresh draft used up to about 57k tokens and 2 minutes. Over 130 test runs, the highest completion-token use was 29.7k against the 30k cap. These runs are in the gitignored `runs/` folder, so the numbers are reported here rather than reproducible from the repository.
+During development I ran the 16 briefs in `tests/cases/` and the two public examples repeatedly. On the public examples a typical run used 2 to 3 calls, 10k to 14k tokens and 15 to 25 s; hard cases that needed a fresh draft used up to about 57k tokens and 2 minutes. Over 130 test runs, the highest completion-token use was 29.7k against the 30k cap. Development runs aren't committed, so treat these as self-reported.
 
-## Running it locally
+## Try it
 
 Python 3.11. Needs an [OpenRouter](https://openrouter.ai) key.
 
@@ -70,7 +70,7 @@ Run many cases in parallel and summarise their traces:
 python tools/run_cases.py TAG tests/cases/*.json examples/case_*.json
 ```
 
-## Project structure
+## Files
 
 ```
 agent.py              the whole pipeline: OpenRouter client, parsing and JSON repair, spec normalisation,
@@ -84,7 +84,7 @@ tests/cases/          16 development briefs (Bitcoin, Adam, PageRank, LoRA, Kalm
 examples/             the two public example briefs and one generated page with its trace
 ```
 
-## Team and my role
+## Who did what
 
 The hackathon team was Ahmad Karnib, Mohamad Nasrallah ([@MohamadNasrallah](https://github.com/MohamadNasrallah)) and Hasan Nasrallah. All commits in this repository are mine: the generator, the V8 validation and repair loop, the review pass, the template and the web UI. The team's `paper2play` implementation in [Hackathon-EECE503P](https://github.com/Ahmad860187/Hackathon-EECE503P) takes a different route (the model also writes the render code against a fixed visual kit, checks run in QuickJS) and has the larger evaluation set.
 
