@@ -2,7 +2,7 @@
 
 An LLM agent that turns a research paper concept and a short learning brief into a single offline HTML page where a student changes the inputs of the mechanism and watches the result. The model writes the science (a JSON spec and one pure JavaScript `compute()` function); Python executes that code in embedded V8, checks it against the brief, sends failures back for targeted repair, and only then renders the page.
 
-Built for the EECE 503P hackathon at AUB (October 2026, team of three: Ahmad Karnib, Mohamad Nasrallah, Hasan Nasrallah). This repository is my own implementation of the brief. The team's other implementation, the `paper2play` package written mostly by Mohamad Nasrallah, is in [Hackathon-EECE503P](https://github.com/Ahmad860187/Hackathon-EECE503P).
+Built for the EECE 503P hackathon at AUB, October 2026.
 
 Example: [`examples/attention_out/index.html`](examples/attention_out/index.html) is a generated page for scaled dot-product attention (Vaswani et al. 2017, Section 3.2.1), and `trace.jsonl` next to it is the full log of that run. Download the HTML and open it locally; it needs no network.
 
@@ -83,10 +83,6 @@ tools/run_cases.py    parallel batch runner
 tests/cases/          16 development briefs (Bitcoin, Adam, PageRank, LoRA, Kalman, BLEU, ...)
 examples/             the two public example briefs and one generated page with its trace
 ```
-
-## Who did what
-
-The hackathon team was Ahmad Karnib, Mohamad Nasrallah ([@MohamadNasrallah](https://github.com/MohamadNasrallah)) and Hasan Nasrallah. All commits in this repository are mine: the generator, the V8 validation and repair loop, the review pass, the template and the web UI. The team's `paper2play` implementation in [Hackathon-EECE503P](https://github.com/Ahmad860187/Hackathon-EECE503P) takes a different route (the model also writes the render code against a fixed visual kit, checks run in QuickJS) and has the larger evaluation set.
 
 ## Credits
 
